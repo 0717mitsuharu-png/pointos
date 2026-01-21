@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>伝説の5日間冒険ポイントカード</title>
+    <style>
+        /* --- デザイン設定 (CSS) --- */
+        :root {
+            --bg-color: #2c1e14;
+            --card-bg: #f3e5ab;
+            --gold: #ffd700;
+            --ruby: #ff4500;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #fff;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ヘッダーエリア */
+        .rpg-header {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .crown-area {
+            text-align: center;
+            flex-grow: 1;
+        }
+
+        .crown-icon { font-size: 3rem; display: block; filter: drop-shadow(0 0 10px rgba(255,255,255,0.5)); }
+
+        .point-display {
+            background: linear-gradient(135deg, #ffd700, #b8860b);
+            border: 4px solid #fff;
+            padding: 10px 20px;
+            border-radius: 15px;
+            box-shadow: 0 0 15px var(--gold);
+            color: #333;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* メイン：曜日カード */
+        .card-container {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .day-card {
+            background: var(--card-bg);
+            color: #442200;
+            width: 140px;
+            padding: 15px;
+            border-radius: 10px;
+            border: 3px solid #8b4513;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .day-card.holiday { opacity: 0.5; filter: grayscale(1); transform: scale(0.95); }
+
+        .btn-action {
+            width: 100%;
+            margin-top: 8px;
+            padding: 8px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        .btn-achieve { background: linear-gradient(#ff4500, #8b0000); border-bottom: 4px solid #5e0000; }
+        .btn-achieve:active { transform: translateY(2px); border-bottom: 2px solid #5e0000; }
+        
+        .btn-rest { background: linear-gradient(#4caf50, #1b5e20); }
+        .btn-miss { background: linear-gradient(#ffa500, #a0522d); }
+
+        /* フッター：くじ引きと管理 */
+        .rpg-footer {
+            margin-top: 40px;
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        .shop-box {
+            background: rgba(0,0,0,0.5);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px dashed var(--gold);
+        }
+
+        /* 演出アニメーション */
+        #achieve-overlay {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 100px;
+            color: red;
+            -webkit-text-stroke: 4px white;
+            z-index: 100;
+            display: none;
+            animation: bounce 1s ease infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.3); }
+        }
+
+        /* 王冠ランクの色 */
+        .rank-bronze { color: #cd7f32; }
+        .rank-silver { color: #c0c0c0; }
+        .rank-gold { color: #ffd700; }
+        .rank-red { color: #ff0000; }
+        .rank-premium { animation: rainbow 2s infinite; }
+        @keyframes rainbow {
+            0% { color: red; } 20% { color: yellow; } 40% { color: green; } 
+            60% { color: blue; } 80% { color: purple; } 100% { color: red; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="achieve-overlay">達成！！</div>
+
+    <header class="rpg-header">
+        <div class="crown-area">
+            <span id="crown-icon" class="crown-icon">❔</span>
+            <div id="rank-name">ランク：冒険者</div>
+        </div>
+        <div class="point-display">
+            <div>合計ポイント</div>
+            <div id="total-points" style="font-size: 1.5rem;">0</div>
+        </div>
+    </header>
+
+    <div class="card-container" id="card-container">
+        </div>
+
+    <footer class="rpg-footer">
+        <div class="shop-box">
+            <div style="margin-bottom:5px;">💰 お宝ショップ</div>
+            <button onclick="playLottery(10, 0.5)" style="cursor:pointer">10ptくじ(50%)</button>
+            <button onclick="playLottery(20, 1.0)" style="cursor:pointer; background: gold;">20ptくじ(100%)</button>
+        </div>
+
+        <div>
+            <button onclick="adminMode()" style="background:none; border:none; color:#555; cursor:pointer;">⚙️</button>
+        </div>
+    </footer>
+
+    <script>
+        // --- ロジック設定 (JavaScript) ---
+        let state = {
+            points: 0,
+            achieveCount: 0,
+            combo: 0,
+            days: [
+                { id: 0, label: '月', status: 'none', isHoliday: false },
+                { id: 1, label: '火', status: 'none', isHoliday: false },
+                { id: 2, label: '水', status: 'none', isHoliday: false },
+                { id: 3, label: '木', status: 'none', isHoliday: false },
+                { id: 4, label: '金', status: 'none', isHoliday: false }
+            ]
+        };
+
+        // 保存データの読み込み
+        function loadData() {
+            const saved = localStorage.getItem('rpg_data');
+            if (saved) {
+                state = JSON.parse(saved);
+                updateUI();
+            }
+        }
+
+        // データの保存
+        function saveData() {
+            localStorage.setItem('rpg_data', JSON.stringify(state));
+            updateUI();
+        }
+
+        // UIの更新（画面の書き換え）
+        function updateUI() {
+            document.getElementById('total-points').innerText = state.points + " pt";
+            
+            // 王冠の更新
+            const crown = document.getElementById('crown-icon');
+            const rankText = document.getElementById('rank-name');
+            const count = state.achieveCount;
+            
+            if (count >= 41) { crown.innerText = '💎'; rankText.className = 'rank-premium'; rankText.innerText = '称号：神話の英雄'; }
+            else if (count >= 31) { crown.innerText = '👑'; rankText.className = 'rank-red'; rankText.innerText = '称号：覇王'; }
+            else if (count >= 21) { crown.innerText = '👑'; rankText.className = 'rank-gold'; rankText.innerText = '称号：黄金騎士'; }
+            else if (count >= 11) { crown.innerText = '👑'; rankText.className = 'rank-silver'; rankText.innerText = '称号：銀の冒険者'; }
+            else if (count >= 1) { crown.innerText = '👑'; rankText.className = 'rank-bronze'; rankText.innerText = '称号：見習い'; }
+            else { crown.innerText = '🛡️'; rankText.innerText = '称号：冒険者'; }
+
+            // カードの生成
+            const container = document.getElementById('card-container');
+            container.innerHTML = '';
+            state.days.forEach(day => {
+                const card = document.createElement('div');
+                card.className = `day-card ${day.isHoliday ? 'holiday' : ''}`;
+                card.innerHTML = `
+                    <div style="font-weight:bold; border-bottom:1px solid #8b4513">${day.label}曜日</div>
+                    <div style="font-size: 0.7rem; margin: 5px 0;">
+                        休日にする <input type="checkbox" ${day.isHoliday ? 'checked' : ''} onchange="toggleHoliday(${day.id})">
+                    </div>
+                    <button class="btn-action btn-achieve" onclick="doAction(${day.id}, '達成')">達成！</button>
+                    <button class="btn-action btn-rest" onclick="doAction(${day.id}, '休み')">休み</button>
+                    <button class="btn-action btn-miss" onclick="doAction(${day.id}, 'おしい')">おしい</button>
+                    <div style="margin-top:5px; font-size:0.8rem">${day.status === 'none' ? '未挑戦' : '結果：' + day.status}</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // アクション実行
+        function doAction(id, type) {
+            const day = state.days[id];
+            if (day.isHoliday) return;
+
+            if (type === '達成') {
+                let add = 6; // 基本1 + ボーナス5
+                if (state.combo > 0) add += 1;
+                state.points += add;
+                state.achieveCount += 1;
+                state.combo += 1;
+                
+                // 演出
+                const overlay = document.getElementById('achieve-overlay');
+                overlay.style.display = 'block';
+                setTimeout(() => { overlay.style.display = 'none'; }, 2000);
+            } else {
+                state.combo = 0;
+            }
+            state.days[id].status = type;
+            saveData();
+        }
+
+        function toggleHoliday(id) {
+            state.days[id].isHoliday = !state.days[id].isHoliday;
+            saveData();
+        }
+
+        function playLottery(cost, chance) {
+            if (state.points < cost) { alert("ポイントが足りないぞ！"); return; }
+            state.points -= cost;
+            if (Math.random() < chance) {
+                alert("あたり！おめでとう！");
+                state.points += (cost * 2); 
+            } else {
+                alert("はずれ…残念！");
+            }
+            saveData();
+        }
+
+        function adminMode() {
+            const pw = prompt("パスワードを入力(0717)");
+            if (pw === "0717") {
+                const newPoint = prompt("ポイントをいくつにする？", state.points);
+                if (newPoint !== null) {
+                    state.points = parseInt(newPoint);
+                    if (confirm("全ての挑戦をリセットする？")) {
+                        state.days.forEach(d => d.status = 'none');
+                    }
+                    saveData();
+                }
+            }
+        }
+
+        // 起動時にデータを読み込む
+        loadData();
+    </script>
+</body>
+</html>
